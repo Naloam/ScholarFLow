@@ -1,14 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-// Research-harness UI flow (goal_session5 Step 6).
-//
-// The Report/Run/Workspace assertions run against the REAL completed run
-// `v0_citrag_05` seeded into the E2E data dir (a genuine GLM-5.2 run with an
-// honest NEGATIVE result). The "New run" test only proves the create-flow is
-// wired + discoverable — it does NOT wait for the 10-15 min live pipeline
-// (that path is @pytest.mark.live_research / manual).
-
-const FIXTURE = "v0_citrag_05";
+// The E2E server seeds an explicitly synthetic negative run. No private
+// workspace, real model calls, or experiment output are required.
+const FIXTURE = "e2e_negative_fixture";
 
 test.describe("research-harness flow", () => {
   test("Projects lists the seeded run and links to it", async ({ page }) => {
@@ -32,19 +26,18 @@ test.describe("research-harness flow", () => {
     await expect(page.locator(".page__title", { hasText: "Report" })).toBeVisible();
     // Verdict card must reflect the negative result honestly — never "Positive"/"promising".
     await expect(page.locator(".metric__value", { hasText: "Mixed / Negative" })).toBeVisible();
-    // Execution really ran.
+    // The fixture represents a completed execution.
     await expect(page.locator(".metric__value", { hasText: "Succeeded" })).toBeVisible();
     // The report itself is rendered and contains the honest TL;DR. Scope to the
     // report body so the V2 paper draft (also a .markdown block) doesn't make this
     // locator ambiguous.
     await expect(page.locator(".report__body .markdown")).toContainText(/NEGATIVE RESULT/i);
-    // Reviewer weaknesses surfaced (major severity exists for this run).
+    // The fixture includes a major reviewer finding.
     await expect(page.locator(".reviewer__severity", { hasText: "major" }).first()).toBeVisible();
   });
 
   test("Report renders the paper draft with a red [UNVERIFIED] claim + audit ledger", async ({ page }) => {
-    // V2 layer: the WriterAgent draft is rendered and the AuditorAgent has flagged
-    // the one overclaim ("across all three datasets") as [UNVERIFIED] + gate FAILED.
+    // The fixture models an unsupported claim and a failed audit gate.
     await page.goto(`/projects/${FIXTURE}/report`);
     // Paper draft section is present and rendered.
     await expect(page.locator(".paper-draft")).toBeVisible();

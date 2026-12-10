@@ -6,7 +6,8 @@ on:
 
 jobs:
   test-and-build:
-    runs-on: ubuntu-latest
+    # Playwright pinned in the lockfile predates Ubuntu 26.04 support.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

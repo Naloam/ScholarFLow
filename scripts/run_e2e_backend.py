@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sys
@@ -22,6 +23,7 @@ os.environ.setdefault(
 os.environ.setdefault("DATA_DIR", str((PROJECT_ROOT / ".tmp" / "e2e" / "data").resolve()))
 
 from config.db import engine  # noqa: E402
+from services.research_harness.pipeline import ALL_STEPS  # noqa: E402
 from main import app  # noqa: E402
 import models  # noqa: F401, E402
 from models.base import Base  # noqa: E402
@@ -53,18 +55,46 @@ def _reset_e2e_state(*, data_dir: Path, db_url: str) -> None:
 
 
 def _seed_fixture_workspace(data_dir: Path) -> None:
-    """Copy the real completed run (v0_citrag_05) into the E2E data dir.
-
-    The UI flow (Projects → Run → Report) is validated against this genuine
-    GLM-5.2 run rather than a synthetic mock — the E2E asserts the honest
-    NEGATIVE result is rendered verbatim. A live 10-15 min run is gated behind
-    ``@pytest.mark.live_research`` and never runs in CI/E2E.
-    """
-    source = BACKEND_ROOT / "data" / "research_workspace" / "v0_citrag_05"
-    if not source.exists():
-        return
-    dest = data_dir / "research_workspace" / "v0_citrag_05"
-    shutil.copytree(source, dest)
+    """Seed a synthetic, offline fixture; never copy private experiment output."""
+    dest = data_dir / "research_workspace" / "e2e_negative_fixture"
+    stamp = "2026-01-01T00:00:00Z"
+    artifacts = {
+        "project.json": json.dumps({
+            "project_id": dest.name,
+            "idea": "Synthetic CI fixture",
+            "status": "done",
+            "created_at": stamp,
+            "updated_at": stamp,
+        }),
+        "timeline.jsonl": "".join(
+            json.dumps({"step": step, "status": "done", "ts": stamp, "output_files": []}) + "\n"
+            for step in ALL_STEPS
+        ),
+        "artifacts/metrics.json": json.dumps({
+            "execution_status": "success",
+            "baseline_comparison": {"overall_beats_baseline": False},
+        }),
+        "research_report.md": "# Synthetic CI fixture\n\nNEGATIVE RESULT: no improvement.\n",
+        "reviews/review_round_1.json": json.dumps({
+            "weaknesses": [{"severity": "major", "issue": "Synthetic baseline not improved"}],
+        }),
+        "paper/draft.md": "# Synthetic Evidence-Aware Retrieval\n\n[UNVERIFIED] Improved every dataset.\n",
+        "ledger/claim_audit.json": json.dumps({
+            "gate": False,
+            "total_claims": 1,
+            "unverified_count": 1,
+            "claims": [{
+                "claim_id": "C1",
+                "claim": "Improved every dataset.",
+                "category": "result",
+                "verdict": "unverified",
+            }],
+        }),
+    }
+    for name, content in artifacts.items():
+        file = dest / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(content, encoding="utf-8")
 
 
 def main() -> None:
